@@ -575,6 +575,48 @@
                 <div class="divider"></div>
 
                 <div class="control-group">
+                    <div class="toggle-row collapsible collapsed" data-target="screenshot-overlay-options">
+                        <span class="toggle-label">
+                            <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="6 9 12 15 18 9"/>
+                            </svg>
+                            Screenshot Overlay
+                        </span>
+                        <button type="button" class="toggle" id="screenshot-overlay-toggle" role="switch"
+                            aria-label="Screenshot overlay" aria-checked="false" aria-controls="screenshot-overlay-options"
+                            aria-describedby="screenshot-overlay-hint"></button>
+                    </div>
+                    <p class="screenshot-overlay-hint" id="screenshot-overlay-hint">Fade or tint the whole canvas above the device. Text stays on top.</p>
+                </div>
+                <div id="screenshot-overlay-options" style="display: none;">
+                    <div class="control-group">
+                        <label class="control-label" for="screenshot-overlay-preset">Overlay Preset</label>
+                        <select id="screenshot-overlay-preset"></select>
+                    </div>
+                    <div class="control-group">
+                        <label class="control-label" for="screenshot-overlay-angle">Gradient Direction</label>
+                        <div class="control-row">
+                            <input type="range" id="screenshot-overlay-angle" min="0" max="360" value="90">
+                            <span class="range-value" id="screenshot-overlay-angle-value">90°</span>
+                        </div>
+                    </div>
+                    <div class="control-group">
+                        <label class="control-label">Colors &amp; Transparency</label>
+                        <div class="gradient-stops" id="screenshot-overlay-stops"></div>
+                        <button type="button" class="add-stop-btn" id="add-screenshot-overlay-stop">+ Add Color Stop</button>
+                    </div>
+                    <div class="control-group">
+                        <label class="control-label" for="screenshot-overlay-opacity">Overlay Opacity</label>
+                        <div class="control-row">
+                            <input type="range" id="screenshot-overlay-opacity" min="0" max="100" value="100">
+                            <span class="range-value" id="screenshot-overlay-opacity-value">100%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="divider"></div>
+
+                <div class="control-group">
                     <div class="toggle-row collapsible collapsed" data-target="noise-options">
                         <span class="toggle-label">
                             <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -919,6 +961,12 @@
                     <div class="text-style-bar" id="headline-style">
                         <input type="number" id="headline-size" min="12" max="300" value="100" title="Font Size">
                         <input type="color" id="headline-color" value="#ffffff" title="Text Color">
+                        <button id="headline-gradient-toggle" title="Gradient Text">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="9"/>
+                                <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/>
+                            </svg>
+                        </button>
                         <select id="headline-weight" title="Font Weight">
                             <option value="300">Light</option>
                             <option value="400">Regular</option>
@@ -949,6 +997,16 @@
                             </svg>
                         </button>
                     </div>
+                </div>
+
+                <div class="control-group" id="headline-gradient-options" style="display: none;">
+                    <label class="control-label">Headline Gradient</label>
+                    <div class="control-row">
+                        <input type="range" id="headline-gradient-angle" min="0" max="360" value="135">
+                        <span class="range-value" id="headline-gradient-angle-value">135°</span>
+                    </div>
+                    <div class="gradient-stops" id="headline-gradient-stops" style="margin-top: 8px;"></div>
+                    <button class="add-stop-btn" id="add-headline-gradient-stop">+ Add Color Stop</button>
                 </div>
 
                 <div class="control-group">
@@ -1040,6 +1098,12 @@
                     <div class="text-style-bar" id="subheadline-style">
                         <input type="number" id="subheadline-size" min="12" max="200" value="50" title="Font Size">
                         <input type="color" id="subheadline-color" value="#ffffff" title="Text Color">
+                        <button id="subheadline-gradient-toggle" title="Gradient Text">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="9"/>
+                                <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/>
+                            </svg>
+                        </button>
                         <select id="subheadline-weight" title="Font Weight">
                             <option value="300">Light</option>
                             <option value="400" selected>Regular</option>
@@ -1070,6 +1134,16 @@
                             </svg>
                         </button>
                     </div>
+                </div>
+
+                <div class="control-group" id="subheadline-gradient-options" style="display: none;">
+                    <label class="control-label">Subheadline Gradient</label>
+                    <div class="control-row">
+                        <input type="range" id="subheadline-gradient-angle" min="0" max="360" value="135">
+                        <span class="range-value" id="subheadline-gradient-angle-value">135°</span>
+                    </div>
+                    <div class="gradient-stops" id="subheadline-gradient-stops" style="margin-top: 8px;"></div>
+                    <button class="add-stop-btn" id="add-subheadline-gradient-stop">+ Add Color Stop</button>
                 </div>
 
                 <div class="control-group">
@@ -2105,6 +2179,7 @@
     <script src="lucide-icons.js"></script>
     <script src="device-frames.js"></script>
     <script src="three-renderer.js"></script>
+    <script src="screenshot-overlay.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

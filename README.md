@@ -24,6 +24,7 @@ A free, open-source tool for creating beautiful App Store screenshots with custo
 - **Solid Color**: Simple single-color backgrounds
 - **Image Backgrounds**: Upload custom images with blur, overlay, and fit options
 - **Noise Overlay**: Add subtle noise texture to any background
+- **Screenshot Overlay**: Under Background, enable a full-canvas gradient above the screenshot/device but below text. Choose fade/tint presets or edit colors, stop transparency, direction, and opacity. Works with 2D/3D frames, every background type, and PNG/ZIP exports.
 
 ### Device Mockups
 - **2D Mode**: Optional iPhone 17 Pro Max frame with matching proportions, bezels, side buttons, and Dynamic Island; frameless screenshots retain their adjustable corners and borders
@@ -145,9 +146,9 @@ If you want to build the image yourself:
 docker compose -f docker-compose.build.yml up -d
 ```
 
-### Frame Regression Tests
+### Canvas Regression Tests
 
-Run `node --test tests/device-frames.test.js` to check frame dimensions, legacy finish mapping, cover-cropping, and canvas transforms (no dependencies required).
+Run `node --test tests/*.test.js` to check device frames and screenshot overlay defaults, gradient geometry, transparency, and canvas transforms (no dependencies required).
 
 ## Usage
 

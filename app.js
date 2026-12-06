@@ -11,6 +11,7 @@ const state = {
     // Default settings applied to new screenshots
     defaults: {
         background: {
+            screenshotOverlay: createDefaultScreenshotOverlay(),
             type: 'gradient',
             gradient: {
                 angle: 135,
@@ -75,6 +76,14 @@ const state = {
             headlineUnderline: false,
             headlineStrikethrough: false,
             headlineColor: '#ffffff',
+            headlineColorType: 'solid',
+            headlineGradient: {
+                angle: 135,
+                stops: [
+                    { color: '#667eea', position: 0 },
+                    { color: '#764ba2', position: 100 }
+                ]
+            },
             perLanguageLayout: false,
             languageSettings: {
                 en: {
@@ -100,6 +109,14 @@ const state = {
             subheadlineUnderline: false,
             subheadlineStrikethrough: false,
             subheadlineColor: '#ffffff',
+            subheadlineColorType: 'solid',
+            subheadlineGradient: {
+                angle: 135,
+                stops: [
+                    { color: '#667eea', position: 0 },
+                    { color: '#764ba2', position: 100 }
+                ]
+            },
             subheadlineOpacity: 70,
             headlineSubheadlineSpacing: 0
         },
@@ -145,6 +162,7 @@ const DEFAULT_OVERLAY_GRADIENT = {
 
 function normalizeBackground(bg) {
     if (!bg) return bg;
+    bg.screenshotOverlay = normalizeScreenshotOverlay(bg.screenshotOverlay);
     if (!bg.overlayType) bg.overlayType = 'solid';
     if (!bg.overlayGradient) {
         bg.overlayGradient = JSON.parse(JSON.stringify(DEFAULT_OVERLAY_GRADIENT));
@@ -252,6 +270,19 @@ function normalizeTextSettings(text) {
     if (languages.size === 0) languages.add('en');
     languages.forEach((lang) => {
         getTextLanguageSettings(merged, lang);
+    });
+
+    // Backfill gradient fill settings for projects saved before this feature
+    ['headline', 'subheadline'].forEach((prefix) => {
+        const gradient = merged[prefix + 'Gradient'];
+        if (!gradient || !Array.isArray(gradient.stops) || gradient.stops.length < 2) {
+            merged[prefix + 'Gradient'] = JSON.parse(JSON.stringify(baseTextDefaults[prefix + 'Gradient']));
+        } else if (typeof gradient.angle !== 'number') {
+            gradient.angle = 135;
+        }
+        if (merged[prefix + 'ColorType'] !== 'gradient') {
+            merged[prefix + 'ColorType'] = 'solid';
+        }
     });
 
     return merged;
@@ -2278,6 +2309,7 @@ function resetStateToDefaults() {
     state.projectLanguages = ['en'];
     state.defaults = {
         background: {
+            screenshotOverlay: createDefaultScreenshotOverlay(),
             type: 'gradient',
             gradient: {
                 angle: 135,
@@ -2342,6 +2374,14 @@ function resetStateToDefaults() {
             headlineUnderline: false,
             headlineStrikethrough: false,
             headlineColor: '#ffffff',
+            headlineColorType: 'solid',
+            headlineGradient: {
+                angle: 135,
+                stops: [
+                    { color: '#667eea', position: 0 },
+                    { color: '#764ba2', position: 100 }
+                ]
+            },
             perLanguageLayout: false,
             languageSettings: {
                 en: {
@@ -2367,6 +2407,14 @@ function resetStateToDefaults() {
             subheadlineUnderline: false,
             subheadlineStrikethrough: false,
             subheadlineColor: '#ffffff',
+            subheadlineColorType: 'solid',
+            subheadlineGradient: {
+                angle: 135,
+                stops: [
+                    { color: '#667eea', position: 0 },
+                    { color: '#764ba2', position: 100 }
+                ]
+            },
             subheadlineOpacity: 70,
             headlineSubheadlineSpacing: 0
         }
@@ -2568,6 +2616,20 @@ function updateFrameColorSwatches(deviceType, activeColorId) {
     });
 }
 
+function updateScreenshotOverlayUI() {
+    const overlay = getBackground().screenshotOverlay;
+    const toggle = document.getElementById('screenshot-overlay-toggle');
+    toggle.classList.toggle('active', overlay.enabled);
+    toggle.setAttribute('aria-checked', String(overlay.enabled));
+    toggle.closest('.toggle-row').classList.toggle('collapsed', !overlay.enabled);
+    document.getElementById('screenshot-overlay-options').style.display = overlay.enabled ? 'block' : 'none';
+    document.getElementById('screenshot-overlay-angle').value = overlay.gradient.angle;
+    document.getElementById('screenshot-overlay-angle-value').textContent = formatValue(overlay.gradient.angle) + '°';
+    document.getElementById('screenshot-overlay-opacity').value = overlay.opacity;
+    document.getElementById('screenshot-overlay-opacity-value').textContent = formatValue(overlay.opacity) + '%';
+    document.getElementById('screenshot-overlay-preset').value = getScreenshotOverlayPresetId(overlay);
+}
+
 function updateDeviceFrameUI(settings) {
     const use3D = settings.use3D || false;
     const framed2D = settings.device2D === 'iphone';
@@ -2662,6 +2724,9 @@ function syncUIWithState() {
     document.getElementById('overlay-gradient-angle').value = bg.overlayGradient.angle;
     document.getElementById('overlay-gradient-angle-value').textContent = formatValue(bg.overlayGradient.angle) + '°';
 
+    // Full-canvas overlay above the device, separate from the background-image overlay.
+    updateScreenshotOverlayUI();
+
     // Noise
     document.getElementById('noise-toggle').classList.toggle('active', bg.noise);
     document.getElementById('noise-intensity').value = bg.noiseIntensity;
@@ -2716,7 +2781,7 @@ function syncUIWithState() {
     document.getElementById('headline-color').value = txt.headlineColor;
     document.getElementById('headline-weight').value = txt.headlineWeight;
     // Sync text style buttons
-    document.querySelectorAll('#headline-style button').forEach(btn => {
+    document.querySelectorAll('#headline-style button[data-style]').forEach(btn => {
         const style = btn.dataset.style;
         const key = 'headline' + style.charAt(0).toUpperCase() + style.slice(1);
         btn.classList.toggle('active', txt[key] || false);
@@ -2740,11 +2805,13 @@ function syncUIWithState() {
     document.getElementById('headline-subheadline-spacing-value').textContent = formatValue(spacingValue) + '%';
     document.getElementById('subheadline-weight').value = txt.subheadlineWeight || '400';
     // Sync subheadline style buttons
-    document.querySelectorAll('#subheadline-style button').forEach(btn => {
+    document.querySelectorAll('#subheadline-style button[data-style]').forEach(btn => {
         const style = btn.dataset.style;
         const key = 'subheadline' + style.charAt(0).toUpperCase() + style.slice(1);
         btn.classList.toggle('active', txt[key] || false);
     });
+
+    updateTextColorModeUI(txt);
 
     // Per-language layout toggle
     document.getElementById('per-language-layout-toggle').classList.toggle('active', txt.perLanguageLayout || false);
@@ -5017,6 +5084,46 @@ function setupEventListeners() {
         updateCanvas();
     });
 
+    // Full-canvas screenshot overlay
+    const screenshotOverlayPreset = document.getElementById('screenshot-overlay-preset');
+    screenshotOverlayPreset.innerHTML = '<option value="custom" disabled>Custom Gradient</option>' +
+        screenshotOverlayPresets.map(preset => `<option value="${preset.id}">${preset.label}</option>`).join('');
+
+    document.getElementById('screenshot-overlay-toggle').addEventListener('click', () => {
+        const overlay = getBackground().screenshotOverlay;
+        overlay.enabled = !overlay.enabled;
+        updateScreenshotOverlayUI();
+        updateCanvas();
+    });
+
+    screenshotOverlayPreset.addEventListener('change', (event) => {
+        const preset = screenshotOverlayPresets.find(preset => preset.id === event.target.value);
+        if (!preset) return;
+        getBackground().screenshotOverlay.gradient = JSON.parse(JSON.stringify(preset.gradient));
+        updateScreenshotOverlayUI();
+        updateGradientStopsUI();
+        updateCanvas();
+    });
+
+    document.getElementById('screenshot-overlay-angle').addEventListener('input', (event) => {
+        getBackground().screenshotOverlay.gradient.angle = Number(event.target.value);
+        updateScreenshotOverlayUI();
+        updateCanvas();
+    });
+
+    document.getElementById('screenshot-overlay-opacity').addEventListener('input', (event) => {
+        getBackground().screenshotOverlay.opacity = Number(event.target.value);
+        updateScreenshotOverlayUI();
+        updateCanvas();
+    });
+
+    document.getElementById('add-screenshot-overlay-stop').addEventListener('click', () => {
+        addScreenshotOverlayStop(getBackground().screenshotOverlay);
+        updateScreenshotOverlayUI();
+        updateGradientStopsUI();
+        updateCanvas();
+    });
+
     // Noise toggle
     document.getElementById('noise-toggle').addEventListener('click', function () {
         this.classList.toggle('active');
@@ -5235,13 +5342,34 @@ function setupEventListeners() {
         updateCanvas();
     });
 
+    document.getElementById('headline-gradient-toggle').addEventListener('click', () => {
+        const text = getTextSettings();
+        text.headlineColorType = text.headlineColorType === 'gradient' ? 'solid' : 'gradient';
+        updateTextColorModeUI(text);
+        updateCanvas();
+    });
+
+    document.getElementById('headline-gradient-angle').addEventListener('input', (e) => {
+        getTextSettings().headlineGradient.angle = parseInt(e.target.value) || 0;
+        document.getElementById('headline-gradient-angle-value').textContent = formatValue(e.target.value) + '°';
+        updateCanvas();
+    });
+
+    document.getElementById('add-headline-gradient-stop').addEventListener('click', () => {
+        const stops = getTextSettings().headlineGradient.stops;
+        const lastStop = stops[stops.length - 1];
+        stops.push({ color: lastStop.color, position: Math.min(lastStop.position + 20, 100) });
+        updateGradientStopsUI();
+        updateCanvas();
+    });
+
     document.getElementById('headline-weight').addEventListener('change', (e) => {
         setTextValue('headlineWeight', e.target.value);
         updateCanvas();
     });
 
     // Text style buttons (italic, underline, strikethrough)
-    document.querySelectorAll('#headline-style button').forEach(btn => {
+    document.querySelectorAll('#headline-style button[data-style]').forEach(btn => {
         btn.addEventListener('click', () => {
             const style = btn.dataset.style;
             const key = 'headline' + style.charAt(0).toUpperCase() + style.slice(1);
@@ -5293,6 +5421,27 @@ function setupEventListeners() {
         updateCanvas();
     });
 
+    document.getElementById('subheadline-gradient-toggle').addEventListener('click', () => {
+        const text = getTextSettings();
+        text.subheadlineColorType = text.subheadlineColorType === 'gradient' ? 'solid' : 'gradient';
+        updateTextColorModeUI(text);
+        updateCanvas();
+    });
+
+    document.getElementById('subheadline-gradient-angle').addEventListener('input', (e) => {
+        getTextSettings().subheadlineGradient.angle = parseInt(e.target.value) || 0;
+        document.getElementById('subheadline-gradient-angle-value').textContent = formatValue(e.target.value) + '°';
+        updateCanvas();
+    });
+
+    document.getElementById('add-subheadline-gradient-stop').addEventListener('click', () => {
+        const stops = getTextSettings().subheadlineGradient.stops;
+        const lastStop = stops[stops.length - 1];
+        stops.push({ color: lastStop.color, position: Math.min(lastStop.position + 20, 100) });
+        updateGradientStopsUI();
+        updateCanvas();
+    });
+
     document.getElementById('subheadline-opacity').addEventListener('input', (e) => {
         const value = parseInt(e.target.value) || 70;
         setTextValue('subheadlineOpacity', value);
@@ -5314,7 +5463,7 @@ function setupEventListeners() {
     });
 
     // Subheadline style buttons (italic, underline, strikethrough)
-    document.querySelectorAll('#subheadline-style button').forEach(btn => {
+    document.querySelectorAll('#subheadline-style button[data-style]').forEach(btn => {
         btn.addEventListener('click', () => {
             const style = btn.dataset.style;
             const key = 'subheadline' + style.charAt(0).toUpperCase() + style.slice(1);
@@ -6675,7 +6824,7 @@ function updateTextUI(text) {
     document.getElementById('headline-color').value = text.headlineColor;
     document.getElementById('headline-weight').value = text.headlineWeight;
     // Sync text style buttons
-    document.querySelectorAll('#headline-style button').forEach(btn => {
+    document.querySelectorAll('#headline-style button[data-style]').forEach(btn => {
         const style = btn.dataset.style;
         const key = 'headline' + style.charAt(0).toUpperCase() + style.slice(1);
         btn.classList.toggle('active', text[key] || false);
@@ -6698,11 +6847,43 @@ function updateTextUI(text) {
     document.getElementById('headline-subheadline-spacing-value').textContent = formatValue(spacingValue) + '%';
     document.getElementById('subheadline-weight').value = text.subheadlineWeight || '400';
     // Sync subheadline style buttons
-    document.querySelectorAll('#subheadline-style button').forEach(btn => {
+    document.querySelectorAll('#subheadline-style button[data-style]').forEach(btn => {
         const style = btn.dataset.style;
         const key = 'subheadline' + style.charAt(0).toUpperCase() + style.slice(1);
         btn.classList.toggle('active', text[key] || false);
     });
+
+    updateTextColorModeUI(text);
+}
+
+// Sync gradient fill controls for headline/subheadline
+function updateTextColorModeUI(text) {
+    const headlineGradient = (text.headlineColorType === 'gradient');
+    const subheadlineGradient = (text.subheadlineColorType === 'gradient');
+
+    const headlineToggle = document.getElementById('headline-gradient-toggle');
+    if (headlineToggle) headlineToggle.classList.toggle('active', headlineGradient);
+    const headlineOptions = document.getElementById('headline-gradient-options');
+    if (headlineOptions) headlineOptions.style.display = headlineGradient ? '' : 'none';
+
+    const subheadlineToggle = document.getElementById('subheadline-gradient-toggle');
+    if (subheadlineToggle) subheadlineToggle.classList.toggle('active', subheadlineGradient);
+    const subheadlineOptions = document.getElementById('subheadline-gradient-options');
+    if (subheadlineOptions) subheadlineOptions.style.display = subheadlineGradient ? '' : 'none';
+
+    const headlineGradientSettings = text.headlineGradient || baseTextDefaults.headlineGradient;
+    const headlineAngle = document.getElementById('headline-gradient-angle');
+    if (headlineAngle) {
+        headlineAngle.value = headlineGradientSettings.angle;
+        document.getElementById('headline-gradient-angle-value').textContent = formatValue(headlineGradientSettings.angle) + '°';
+    }
+
+    const subheadlineGradientSettings = text.subheadlineGradient || baseTextDefaults.subheadlineGradient;
+    const subheadlineAngle = document.getElementById('subheadline-gradient-angle');
+    if (subheadlineAngle) {
+        subheadlineAngle.value = subheadlineGradientSettings.angle;
+        document.getElementById('subheadline-gradient-angle-value').textContent = formatValue(subheadlineGradientSettings.angle) + '°';
+    }
 }
 
 function applyPositionPreset(preset) {
@@ -7564,6 +7745,28 @@ function updateGradientStopsUI() {
         withAlpha: true,
         deselectPresets: () => document.querySelectorAll('.overlay-preset-swatch').forEach(s => s.classList.remove('selected'))
     });
+    renderGradientStopsUI({
+        containerId: 'screenshot-overlay-stops',
+        getStops: () => getBackground().screenshotOverlay.gradient.stops,
+        withAlpha: true,
+        deselectPresets: () => {
+            document.getElementById('screenshot-overlay-preset').value = getScreenshotOverlayPresetId(getBackground().screenshotOverlay);
+        }
+    });
+    document.querySelectorAll('#screenshot-overlay-stops .gradient-stop').forEach((row, index) => {
+        row.querySelector('input[type="color"]').setAttribute('aria-label', `Stop ${index + 1} color`);
+        row.querySelector('input[type="number"]:not([data-stop-alpha])').setAttribute('aria-label', `Stop ${index + 1} position`);
+        row.querySelector('input[data-stop-alpha]').setAttribute('aria-label', `Stop ${index + 1} opacity`);
+        row.querySelector('button')?.setAttribute('aria-label', `Remove stop ${index + 1}`);
+    });
+    renderGradientStopsUI({
+        containerId: 'headline-gradient-stops',
+        getStops: () => getTextSettings().headlineGradient.stops
+    });
+    renderGradientStopsUI({
+        containerId: 'subheadline-gradient-stops',
+        getStops: () => getTextSettings().subheadlineGradient.stops
+    });
 }
 
 function renderGradientStopsUI({ containerId, getStops, withAlpha = false, deselectPresets }) {
@@ -7590,13 +7793,13 @@ function renderGradientStopsUI({ containerId, getStops, withAlpha = false, desel
 
         div.querySelector('input[type="color"]').addEventListener('input', (e) => {
             getStops()[index].color = e.target.value;
-            deselectPresets();
+            if (deselectPresets) deselectPresets();
             updateCanvas();
         });
 
         div.querySelector('input[type="number"]:not([data-stop-alpha])').addEventListener('input', (e) => {
             getStops()[index].position = parseInt(e.target.value);
-            deselectPresets();
+            if (deselectPresets) deselectPresets();
             updateCanvas();
         });
 
@@ -7604,7 +7807,7 @@ function renderGradientStopsUI({ containerId, getStops, withAlpha = false, desel
         if (alphaInput) {
             alphaInput.addEventListener('input', (e) => {
                 getStops()[index].alpha = parseInt(e.target.value);
-                deselectPresets();
+                if (deselectPresets) deselectPresets();
                 updateCanvas();
             });
         }
@@ -7613,7 +7816,7 @@ function renderGradientStopsUI({ containerId, getStops, withAlpha = false, desel
         if (deleteBtn) {
             deleteBtn.addEventListener('click', () => {
                 getStops().splice(index, 1);
-                deselectPresets();
+                if (deselectPresets) deselectPresets();
                 updateGradientStopsUI();
                 updateCanvas();
             });
@@ -7669,6 +7872,9 @@ function updateCanvas() {
             drawScreenshot();
         }
     }
+
+    // Full-canvas fade/tint covers the background and both 2D/3D devices, not text.
+    drawScreenshotOverlayToContext(ctx, dims, getBackground().screenshotOverlay);
 
     // Elements above screenshot but behind text
     drawElements(ctx, dims, 'above-screenshot');
@@ -7917,6 +8123,9 @@ function renderScreenshotToCanvas(index, targetCanvas, targetCtx, dims, previewS
         }
     }
 
+    // Match the main canvas layer order for previews, carousel transitions, and exports.
+    drawScreenshotOverlayToContext(targetCtx, dims, bg.screenshotOverlay);
+
     // Elements above screenshot
     drawElementsToContext(targetCtx, dims, elements, 'above-screenshot');
 
@@ -8150,6 +8359,11 @@ function drawTextToContext(context, dims, txt) {
             currentY -= (lines.length - 1) * lineHeight;
         }
 
+        if (txt.headlineColorType === 'gradient' && txt.headlineGradient) {
+            const bounds = getTextBlockBounds(context, lines, currentY, lineHeight, headlineLayout.headlineSize, context.textBaseline, dims.width / 2);
+            context.fillStyle = createLinearGradientInBounds(context, txt.headlineGradient, bounds);
+        }
+
         let lastLineY;
         lines.forEach((line, i) => {
             const y = currentY + i * lineHeight;
@@ -8213,6 +8427,14 @@ function drawTextToContext(context, dims, txt) {
             context.textBaseline = 'top';
         }
 
+        let subheadlineAlphaBeforeGradient = null;
+        if (txt.subheadlineColorType === 'gradient' && txt.subheadlineGradient) {
+            const bounds = getTextBlockBounds(context, lines, subY, subLineHeight, subheadlineLayout.subheadlineSize, 'top', dims.width / 2);
+            context.fillStyle = createLinearGradientInBounds(context, txt.subheadlineGradient, bounds);
+            subheadlineAlphaBeforeGradient = context.globalAlpha;
+            context.globalAlpha = subheadlineAlphaBeforeGradient * ((typeof txt.subheadlineOpacity === 'number' ? txt.subheadlineOpacity : 100) / 100);
+        }
+
         lines.forEach((line, i) => {
             const y = subY + i * subLineHeight;
             context.fillText(line, dims.width / 2, y);
@@ -8235,6 +8457,10 @@ function drawTextToContext(context, dims, txt) {
                 context.fillRect(x, strikeY, textWidth, lineThickness);
             }
         });
+
+        if (subheadlineAlphaBeforeGradient !== null) {
+            context.globalAlpha = subheadlineAlphaBeforeGradient;
+        }
 
         // Restore baseline if we changed it
         if (layoutSettings.position === 'bottom') {
@@ -8582,6 +8808,38 @@ function createLinearGradientForSettings(context, dims, settings) {
     return gradient;
 }
 
+// Bounding box of a wrapped text block, used to map gradients onto the text itself
+function getTextBlockBounds(context, lines, firstY, lineHeight, fontSize, baseline, centerX) {
+    const widths = lines.map(line => context.measureText(line).width);
+    const maxWidth = Math.max(...widths, 1);
+    const lastY = firstY + (lines.length - 1) * lineHeight;
+    const top = baseline === 'top' ? firstY : firstY - fontSize;
+    const bottom = baseline === 'top' ? lastY + fontSize : lastY;
+    return {
+        x: centerX - maxWidth / 2,
+        y: top,
+        width: maxWidth,
+        height: Math.max(bottom - top, 1)
+    };
+}
+
+function createLinearGradientInBounds(context, settings, bounds) {
+    const angle = settings.angle * Math.PI / 180;
+    const centerX = bounds.x + bounds.width / 2;
+    const centerY = bounds.y + bounds.height / 2;
+    const x1 = centerX - Math.cos(angle) * bounds.width;
+    const y1 = centerY - Math.sin(angle) * bounds.height;
+    const x2 = centerX + Math.cos(angle) * bounds.width;
+    const y2 = centerY + Math.sin(angle) * bounds.height;
+
+    const gradient = context.createLinearGradient(x1, y1, x2, y2);
+    settings.stops.forEach(stop => {
+        const position = Math.min(Math.max(stop.position, 0), 100) / 100;
+        gradient.addColorStop(position, colorWithAlpha(stop.color, stop.alpha));
+    });
+    return gradient;
+}
+
 function drawBackground() {
     const dims = getCanvasDimensions();
     const bg = getBackground();
@@ -8700,6 +8958,11 @@ function drawText() {
             currentY -= (lines.length - 1) * lineHeight;
         }
 
+        if (text.headlineColorType === 'gradient' && text.headlineGradient) {
+            const bounds = getTextBlockBounds(ctx, lines, currentY, lineHeight, headlineLayout.headlineSize, ctx.textBaseline, dims.width / 2);
+            ctx.fillStyle = createLinearGradientInBounds(ctx, text.headlineGradient, bounds);
+        }
+
         let lastLineY;
         lines.forEach((line, i) => {
             const y = currentY + i * lineHeight;
@@ -8764,6 +9027,14 @@ function drawText() {
             ctx.textBaseline = 'top';
         }
 
+        let subheadlineAlphaBeforeGradient = null;
+        if (text.subheadlineColorType === 'gradient' && text.subheadlineGradient) {
+            const bounds = getTextBlockBounds(ctx, lines, subY, subLineHeight, subheadlineLayout.subheadlineSize, 'top', dims.width / 2);
+            ctx.fillStyle = createLinearGradientInBounds(ctx, text.subheadlineGradient, bounds);
+            subheadlineAlphaBeforeGradient = ctx.globalAlpha;
+            ctx.globalAlpha = subheadlineAlphaBeforeGradient * ((typeof text.subheadlineOpacity === 'number' ? text.subheadlineOpacity : 100) / 100);
+        }
+
         lines.forEach((line, i) => {
             const y = subY + i * subLineHeight;
             ctx.fillText(line, dims.width / 2, y);
@@ -8786,6 +9057,10 @@ function drawText() {
                 ctx.fillRect(x, strikeY, textWidth, lineThickness);
             }
         });
+
+        if (subheadlineAlphaBeforeGradient !== null) {
+            ctx.globalAlpha = subheadlineAlphaBeforeGradient;
+        }
 
         // Restore baseline if we changed it
         if (layoutSettings.position === 'bottom') {
